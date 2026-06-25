@@ -1,0 +1,529 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Voice Calculator</title>
+  <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,400;0,600;1,400&family=DM+Sans:wght@300;400;500&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet"/>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg-from:   #fde8f0;
+      --bg-to:     #f0e6fa;
+      --glass:     rgba(255,255,255,0.55);
+      --glass2:    rgba(255,255,255,0.35);
+      --border:    rgba(255,255,255,0.75);
+      --border2:   rgba(220,170,200,0.35);
+      --rose:      #e8718a;
+      --rose2:     #f4a0b5;
+      --plum:      #b565a7;
+      --gold:      #c9956c;
+      --text:      #4a2040;
+      --muted:     #b897b0;
+      --btn-num:   rgba(255,255,255,0.6);
+      --btn-op:    rgba(248,210,230,0.7);
+      --btn-spec:  rgba(240,195,220,0.55);
+      --shadow:    rgba(180,100,150,0.18);
+    }
+
+    body {
+      min-height: 100vh;
+      background: linear-gradient(135deg, var(--bg-from) 0%, #faf0f8 40%, var(--bg-to) 100%);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-family: 'DM Sans', sans-serif;
+      padding: 24px 16px;
+      position: relative;
+      overflow: hidden;
+    }
+
+    /* Soft floating blobs in background */
+    body::before, body::after {
+      content: '';
+      position: fixed;
+      border-radius: 50%;
+      filter: blur(60px);
+      opacity: 0.45;
+      pointer-events: none;
+      z-index: 0;
+    }
+    body::before {
+      width: 380px; height: 380px;
+      background: radial-gradient(circle, #f9c5d8, #e8b4e8);
+      top: -80px; right: -80px;
+    }
+    body::after {
+      width: 320px; height: 320px;
+      background: radial-gradient(circle, #d4b8f0, #fbc8d8);
+      bottom: -60px; left: -60px;
+    }
+
+    .wrapper {
+      width: 100%;
+      max-width: 370px;
+      position: relative;
+      z-index: 1;
+    }
+
+    /* Floating petals */
+    .petal {
+      position: fixed;
+      font-size: 1.1rem;
+      opacity: 0.5;
+      pointer-events: none;
+      animation: floatPetal linear infinite;
+      z-index: 0;
+    }
+    @keyframes floatPetal {
+      0%   { transform: translateY(110vh) rotate(0deg); opacity: 0; }
+      10%  { opacity: 0.5; }
+      90%  { opacity: 0.4; }
+      100% { transform: translateY(-10vh) rotate(360deg); opacity: 0; }
+    }
+
+    /* Header */
+    .header {
+      text-align: center;
+      margin-bottom: 18px;
+    }
+    .header h1 {
+      font-family: 'Playfair Display', serif;
+      font-style: italic;
+      font-size: 1.85rem;
+      color: var(--text);
+      letter-spacing: 0.01em;
+      line-height: 1.1;
+    }
+    .header h1 span {
+      background: linear-gradient(90deg, var(--rose), var(--plum));
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+    }
+    .header p {
+      font-size: 0.75rem;
+      color: var(--muted);
+      margin-top: 4px;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+    }
+
+    /* Glass card base */
+    .glass-card {
+      background: var(--glass);
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+      border: 1px solid var(--border);
+      border-radius: 22px;
+      box-shadow: 0 8px 32px var(--shadow);
+    }
+
+    /* Display */
+    .display {
+      padding: 20px 22px 18px;
+      margin-bottom: 12px;
+      min-height: 108px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      position: relative;
+      overflow: hidden;
+    }
+    .display::before {
+      content: '✦';
+      position: absolute;
+      top: 12px; right: 16px;
+      font-size: 0.7rem;
+      color: var(--rose2);
+      opacity: 0.6;
+    }
+    .display .label {
+      font-size: 0.7rem;
+      color: var(--muted);
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      font-weight: 500;
+    }
+    .display .expr {
+      font-family: 'DM Mono', monospace;
+      font-size: 0.82rem;
+      color: var(--muted);
+      min-height: 16px;
+      margin-top: 4px;
+      word-break: break-all;
+    }
+    .display .result {
+      font-family: 'DM Mono', monospace;
+      font-size: 2.5rem;
+      font-weight: 500;
+      color: var(--text);
+      text-align: right;
+      line-height: 1;
+      transition: color 0.25s, transform 0.2s;
+      word-break: break-all;
+    }
+    .display .result.pop {
+      animation: popResult 0.3s ease;
+    }
+    @keyframes popResult {
+      0%  { transform: scale(0.94); }
+      60% { transform: scale(1.04); }
+      100%{ transform: scale(1); }
+    }
+    .display .result.error { color: var(--rose); font-size: 0.95rem; padding-top: 10px; }
+    .display .result.success { color: var(--plum); }
+
+    /* Voice status */
+    .voice-bar {
+      padding: 10px 16px;
+      margin-bottom: 12px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-size: 0.78rem;
+      color: var(--muted);
+      min-height: 44px;
+      transition: border-color 0.3s;
+    }
+    .voice-bar.listening {
+      border-color: var(--rose2);
+      color: var(--rose);
+    }
+    .voice-bar .status-icon { font-size: 1rem; }
+
+    /* Waveform */
+    .waves { display: flex; gap: 3px; align-items: center; height: 18px; }
+    .wave {
+      width: 3px; border-radius: 3px;
+      background: linear-gradient(to top, var(--rose2), var(--plum));
+      animation: waveAnim 0.7s infinite ease-in-out;
+    }
+    .wave:nth-child(1){height:6px;  animation-delay:0s}
+    .wave:nth-child(2){height:14px; animation-delay:0.1s}
+    .wave:nth-child(3){height:9px;  animation-delay:0.18s}
+    .wave:nth-child(4){height:16px; animation-delay:0.12s}
+    .wave:nth-child(5){height:7px;  animation-delay:0.06s}
+    @keyframes waveAnim { 0%,100%{transform:scaleY(0.5)} 50%{transform:scaleY(1.3)} }
+    .waves.hidden { display: none; }
+
+    /* Keypad */
+    .keypad {
+      padding: 16px;
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 10px;
+    }
+
+    .btn {
+      border: 1px solid rgba(255,255,255,0.7);
+      border-radius: 14px;
+      font-family: 'DM Sans', sans-serif;
+      font-size: 1.05rem;
+      font-weight: 500;
+      cursor: pointer;
+      height: 60px;
+      transition: transform 0.1s, box-shadow 0.15s, background 0.15s;
+      display: flex; align-items: center; justify-content: center;
+      user-select: none;
+      box-shadow: 0 2px 8px var(--shadow);
+      color: var(--text);
+    }
+    .btn:active {
+      transform: scale(0.91);
+      box-shadow: none;
+    }
+    .btn:hover { box-shadow: 0 4px 14px var(--shadow); }
+
+    .btn-num  { background: var(--btn-num); }
+    .btn-op   {
+      background: var(--btn-op);
+      color: var(--plum);
+      font-size: 1.2rem;
+      font-weight: 600;
+    }
+    .btn-clear {
+      background: rgba(240, 180, 200, 0.55);
+      color: var(--rose);
+      font-weight: 600;
+    }
+    .btn-back {
+      background: var(--btn-spec);
+      color: var(--muted);
+    }
+    .btn-eq {
+      background: linear-gradient(135deg, var(--rose), var(--plum));
+      color: #fff;
+      grid-column: span 2;
+      font-size: 1.15rem;
+      font-weight: 600;
+      border: none;
+      box-shadow: 0 4px 18px rgba(185,101,167,0.38);
+      letter-spacing: 0.03em;
+    }
+    .btn-eq:hover { box-shadow: 0 6px 22px rgba(185,101,167,0.5); }
+
+    /* Voice button */
+    .btn-voice {
+      grid-column: span 4;
+      background: linear-gradient(135deg, rgba(255,255,255,0.7), rgba(248,210,230,0.6));
+      border: 1.5px solid var(--rose2);
+      color: var(--rose);
+      border-radius: 16px;
+      height: 52px;
+      font-family: 'DM Sans', sans-serif;
+      font-size: 0.88rem;
+      font-weight: 500;
+      cursor: pointer;
+      display: flex; align-items: center; justify-content: center;
+      gap: 10px;
+      letter-spacing: 0.04em;
+      transition: background 0.2s, box-shadow 0.2s, transform 0.1s;
+      box-shadow: 0 2px 12px rgba(232,113,138,0.2);
+      margin-top: 2px;
+    }
+    .btn-voice:hover {
+      background: linear-gradient(135deg, rgba(255,255,255,0.85), rgba(248,210,230,0.75));
+      box-shadow: 0 4px 18px rgba(232,113,138,0.3);
+    }
+    .btn-voice.active {
+      background: linear-gradient(135deg, rgba(248,210,230,0.8), rgba(220,180,240,0.7));
+      box-shadow: 0 4px 20px rgba(185,101,167,0.35);
+      border-color: var(--plum);
+      color: var(--plum);
+    }
+    .btn-voice:active { transform: scale(0.97); }
+    .mic-icon { font-size: 1.15rem; }
+
+
+  </style>
+</head>
+<body>
+
+<!-- Floating petals -->
+<div class="petal" style="left:8%;  animation-duration:12s; animation-delay:0s;">🌸</div>
+<div class="petal" style="left:22%; animation-duration:16s; animation-delay:3s;">✿</div>
+<div class="petal" style="left:55%; animation-duration:14s; animation-delay:6s;">🌷</div>
+<div class="petal" style="left:75%; animation-duration:18s; animation-delay:1s;">✦</div>
+<div class="petal" style="left:88%; animation-duration:11s; animation-delay:8s;">🌸</div>
+
+<div class="wrapper">
+
+  <!-- Header -->
+  <div class="header">
+    <h1><span>Calcula</span></h1>
+
+  </div>
+
+  <!-- Display -->
+  <div class="display glass-card">
+    <div>
+      <div class="label">expression</div>
+      <div class="expr" id="expr">say something or type below ♡</div>
+    </div>
+    <div class="result" id="result">0</div>
+  </div>
+
+  <!-- Voice status -->
+  <div class="voice-bar glass-card" id="voiceBar">
+    <span class="status-icon">🎀</span>
+    <span id="voiceStatus">tap the mic & speak your expression</span>
+    <div class="waves hidden" id="waves">
+      <div class="wave"></div><div class="wave"></div><div class="wave"></div>
+      <div class="wave"></div><div class="wave"></div>
+    </div>
+  </div>
+
+  <!-- Keypad -->
+  <div class="keypad glass-card">
+    <button class="btn btn-clear" onclick="clearAll()">AC</button>
+    <button class="btn btn-back"  onclick="backspace()">⌫</button>
+    <button class="btn btn-op"    onclick="append('%')">%</button>
+    <button class="btn btn-op"    onclick="append('/')">÷</button>
+
+    <button class="btn btn-num" onclick="append('7')">7</button>
+    <button class="btn btn-num" onclick="append('8')">8</button>
+    <button class="btn btn-num" onclick="append('9')">9</button>
+    <button class="btn btn-op"  onclick="append('*')">×</button>
+
+    <button class="btn btn-num" onclick="append('4')">4</button>
+    <button class="btn btn-num" onclick="append('5')">5</button>
+    <button class="btn btn-num" onclick="append('6')">6</button>
+    <button class="btn btn-op"  onclick="append('-')">−</button>
+
+    <button class="btn btn-num" onclick="append('1')">1</button>
+    <button class="btn btn-num" onclick="append('2')">2</button>
+    <button class="btn btn-num" onclick="append('3')">3</button>
+    <button class="btn btn-op"  onclick="append('+')">+</button>
+
+    <button class="btn btn-num" onclick="append('0')">0</button>
+    <button class="btn btn-num" onclick="append('.')">.</button>
+    <button class="btn btn-eq"  onclick="calculate()">= ✦</button>
+
+    <button class="btn-voice" id="voiceBtn" onclick="startVoice()">
+      <span class="mic-icon">🎤</span>
+      <span id="voiceBtnText">tap to speak</span>
+    </button>
+  </div>
+
+</div>
+
+<script>
+  let expression = "";
+  let isListening = false;
+
+  const exprEl      = document.getElementById("expr");
+  const resultEl    = document.getElementById("result");
+  const voiceBar    = document.getElementById("voiceBar");
+  const voiceStatus = document.getElementById("voiceStatus");
+  const voiceBtn    = document.getElementById("voiceBtn");
+  const voiceBtnTx  = document.getElementById("voiceBtnText");
+  const waves       = document.getElementById("waves");
+
+  function updateDisplay() {
+    exprEl.textContent = expression || "say something or type below ♡";
+    if (!expression) {
+      resultEl.textContent = "0";
+      resultEl.className = "result";
+    }
+  }
+
+  function append(val) {
+    expression += val;
+    updateDisplay();
+  }
+
+  function clearAll() {
+    expression = "";
+    resultEl.textContent = "0";
+    resultEl.className = "result";
+    exprEl.textContent = "say something or type below ♡";
+  }
+
+  function backspace() {
+    expression = expression.slice(0, -1);
+    updateDisplay();
+  }
+
+  async function calculate() {
+    if (!expression) return;
+    try {
+      const res = await fetch("/calculate", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ expression })
+      });
+      const data = await res.json();
+      if (data.error) {
+        resultEl.textContent = data.error;
+        resultEl.className = "result error";
+      } else {
+        exprEl.textContent = expression + "  =";
+        resultEl.textContent = data.result;
+        resultEl.className = "result success pop";
+        setTimeout(() => resultEl.classList.remove("pop"), 400);
+        expression = String(data.result);
+        await speak(`The answer is ${data.result}`);
+      }
+    } catch {
+      resultEl.textContent = "oops! server error 🌸";
+      resultEl.className = "result error";
+    }
+  }
+
+  async function startVoice() {
+    if (isListening) return;
+
+    const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if (!SpeechRecognition) {
+      voiceStatus.textContent = "speech not supported — use Chrome 💕";
+      return;
+    }
+
+    // Stop any ongoing speech before listening
+    window.speechSynthesis.cancel();
+
+    // Request mic permission explicitly first
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      stream.getTracks().forEach(track => track.stop()); // release immediately
+    } catch(e) {
+      voiceStatus.textContent = "mic blocked — allow mic permission in Chrome 🌷";
+      return;
+    }
+
+    const recog = new SpeechRecognition();
+    recog.lang = "en-US";
+    recog.interimResults = false;
+    recog.maxAlternatives = 1;
+    recog.continuous = false;
+
+    recog.onstart = () => {
+      isListening = true;
+      voiceBar.classList.add("listening");
+      voiceBtn.classList.add("active");
+      voiceBtnTx.textContent = "listening... 🌸";
+      waves.classList.remove("hidden");
+      voiceStatus.textContent = "speak now — say your expression ♡";
+    };
+
+    recog.onresult = async (e) => {
+      const spoken = e.results[0][0].transcript;
+      voiceStatus.textContent = `heard: "${spoken}" 💬`;
+      expression = spoken;
+      exprEl.textContent = spoken;
+      await calculate();
+    };
+
+    recog.onerror = (e) => {
+      if (e.error === "no-speech") {
+        voiceStatus.textContent = "didn't hear you — tap mic & speak immediately ♡";
+      } else if (e.error === "not-allowed") {
+        voiceStatus.textContent = "mic blocked — allow mic in Chrome settings 🌷";
+      } else if (e.error === "network") {
+        voiceStatus.textContent = "network error — check your internet 🌷";
+      } else {
+        voiceStatus.textContent = `error: ${e.error} — try again 🌷`;
+      }
+      isListening = false;
+      voiceBar.classList.remove("listening");
+      voiceBtn.classList.remove("active");
+      voiceBtnTx.textContent = "tap to speak";
+      waves.classList.add("hidden");
+    };
+
+    recog.onend = () => {
+      isListening = false;
+      voiceBar.classList.remove("listening");
+      voiceBtn.classList.remove("active");
+      voiceBtnTx.textContent = "tap to speak";
+      waves.classList.add("hidden");
+    };
+
+    // Small delay to ensure mic is fully released before recognition starts
+    setTimeout(() => {
+      try {
+        recog.start();
+      } catch(e) {
+        voiceStatus.textContent = "could not start mic — refresh and try again 🌷";
+        isListening = false;
+      }
+    }, 300);
+  }
+
+  function speak(text) {
+    return new Promise((resolve) => {
+      if (!window.speechSynthesis) return resolve();
+      window.speechSynthesis.cancel();
+      const utter = new SpeechSynthesisUtterance(text);
+      utter.rate = 1;
+      utter.pitch = 1.1;
+      utter.onend = () => resolve();
+      utter.onerror = () => resolve();
+      window.speechSynthesis.speak(utter);
+    });
+  }
+</script>
+</body>
+</html>
